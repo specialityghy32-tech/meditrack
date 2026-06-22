@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>MediTrack — Rider App</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#0f1117;--surface:#1a1d26;--surface2:#22263a;--border:#2e3350;
+    --accent:#3b82f6;--green:#10b981;--warn:#f59e0b;--danger:#ef4444;
+    --text:#e2e8f0;--muted:#6b7280;
+  }
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:0 0 40px}
+
+  .header{width:100%;background:var(--surface);border-bottom:1px solid var(--border);padding:14px 20px;display:flex;align-items:center;gap:10px;margin-bottom:0}
+  .header .brand{font-size:17px;font-weight:700;color:var(--accent)}
+  .header .sub{font-size:11px;color:var(--muted);margin-top:1px}
+
+  .container{width:100%;max-width:420px;padding:20px 16px}
+
+  /* SETUP SCREEN */
+  #setup-screen{}
+  .welcome-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px;margin-bottom:16px;text-align:center}
+  .welcome-card .icon{font-size:48px;margin-bottom:12px}
+  .welcome-card h1{font-size:20px;font-weight:700;margin-bottom:6px}
+  .welcome-card p{font-size:13px;color:var(--muted);line-height:1.6}
+
+  .name-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px}
+  .name-card h2{font-size:14px;font-weight:600;margin-bottom:14px}
+  .name-list{display:grid;gap:8px}
+  .name-btn{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:13px 16px;text-align:left;color:var(--text);font-size:14px;cursor:pointer;display:flex;align-items:center;gap:10px;transition:border-color .2s}
+  .name-btn:hover{border-color:var(--accent);background:#1e2d4a}
+  .name-btn .avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:#fff;flex-shrink:0}
+
+  /* TRACKING SCREEN */
+  #tracking-screen{display:none}
+  .status-card{border-radius:16px;padding:20px;margin-bottom:14px;border:1px solid var(--border)}
+  .status-card.active{background:linear-gradient(135deg,#052e16,#064e3b);border-color:var(--green)}
+  .status-card.inactive{background:var(--surface);border-color:var(--border)}
+  .status-top{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .big-avatar{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;color:#fff}
+  .rider-info h2{font-size:18px;font-weight:700}
+  .rider-info p{font-size:12px;color:var(--muted);margin-top:2px}
+
+  .status-indicator{display:flex;align-items:center;gap:8px;margin-bottom:16px;padding:10px 14px;border-radius:10px}
+  .status-indicator.on{background:#052e16}
+  .status-indicator.off{background:var(--surface2)}
+  .status-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+  .status-dot.on{background:var(--green);animation:blink 1.2s infinite}
+  .status-dot.off{background:var(--muted)}
+  @keyframes blink{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(16,185,129,.5)}50%{opacity:.7;box-shadow:0 0 0 6px rgba(16,185,129,0)}}
+  .status-text{font-size:13px;font-weight:600}
+
+  .toggle-btn{width:100%;padding:15px;border-radius:12px;font-size:15px;font-weight:700;border:none;cursor:pointer;transition:all .2s}
+  .toggle-btn.start{background:var(--green);color:#fff}
+  .toggle-btn.stop{background:#2d1515;color:var(--danger);border:1px solid var(--danger)}
+  .toggle-btn:active{transform:scale(0.97)}
+
+  .metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  .metric{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center}
+  .metric .val{font-size:22px;font-weight:700;color:var(--accent)}
+  .metric .lbl{font-size:11px;color:var(--muted);margin-top:3px}
+
+  .info-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-top:14px}
+  .info-card h3{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px}
+  .info-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px}
+  .info-row:last-child{border-bottom:none}
+  .info-row .lbl{color:var(--muted)}
+  .info-row .val{font-weight:500}
+
+  .perm-card{background:#2d1505;border:1px solid var(--warn);border-radius:12px;padding:16px;margin-top:14px;text-align:center}
+  .perm-card .icon{font-size:32px;margin-bottom:8px}
+  .perm-card p{font-size:13px;line-height:1.6;color:var(--warn)}
+  .perm-card button{margin-top:12px;background:var(--warn);color:#000;border:none;border-radius:8px;padding:10px 20px;font-size:13px;font-weight:700;cursor:pointer}
+
+  .back-btn{background:transparent;border:1px solid var(--border);color:var(--muted);padding:8px 16px;border-radius:8px;font-size:12px;cursor:pointer;margin-top:14px;width:100%}
+  .back-btn:hover{color:var(--text)}
+
+  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1a1d26;border:1px solid var(--accent);color:var(--text);padding:10px 20px;border-radius:20px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:999;white-space:nowrap}
+  #toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="brand">🚑 MediTrack</div>
+    <div class="sub">Delivery Tracker — Guwahati</div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- SETUP SCREEN -->
+  <div id="setup-screen">
+    <div class="welcome-card">
+      <div class="icon">🛵</div>
+      <h1>Welcome, rider!</h1>
+      <p>Select your name below to start sharing your location with the office. Make sure to allow location access when asked.</p>
+    </div>
+    <div class="name-card">
+      <h2>Who are you?</h2>
+      <div class="name-list" id="name-list"></div>
+    </div>
+  </div>
+
+  <!-- TRACKING SCREEN -->
+  <div id="tracking-screen">
+    <div class="status-card" id="status-card">
+      <div class="status-top">
+        <div class="big-avatar" id="big-avatar">RD</div>
+        <div class="rider-info">
+          <h2 id="rider-name-display">Rahul Das</h2>
+          <p id="rider-status-text">Ready to start</p>
+        </div>
+      </div>
+
+      <div class="status-indicator off" id="status-indicator">
+        <div class="status-dot off" id="status-dot"></div>
+        <span class="status-text" id="status-text">Location sharing OFF</span>
+      </div>
+
+      <button class="toggle-btn start" id="toggle-btn" onclick="toggleTracking()">
+        ▶ Start sharing location
+      </button>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">
+        <div class="val" id="met-speed">0</div>
+        <div class="lbl">Speed (km/h)</div>
+      </div>
+      <div class="metric">
+        <div class="val" id="met-time">0m</div>
+        <div class="lbl">Tracking time</div>
+      </div>
+      <div class="metric">
+        <div class="val" id="met-acc">—</div>
+        <div class="lbl">Accuracy (m)</div>
+      </div>
+      <div class="metric">
+        <div class="val" id="met-updates">0</div>
+        <div class="lbl">Updates sent</div>
+      </div>
+    </div>
+
+    <div class="info-card">
+      <h3>Current location</h3>
+      <div class="info-row"><span class="lbl">Latitude</span><span class="val" id="info-lat">—</span></div>
+      <div class="info-row"><span class="lbl">Longitude</span><span class="val" id="info-lng">—</span></div>
+      <div class="info-row"><span class="lbl">Last update</span><span class="val" id="info-time">—</span></div>
+      <div class="info-row"><span class="lbl">Office can see you</span><span class="val" id="info-visible" style="color:var(--green)">—</span></div>
+    </div>
+
+    <div id="perm-warning" class="perm-card" style="display:none">
+      <div class="icon">⚠️</div>
+      <p>Location permission denied. Please allow location access in your browser settings and reload the page.</p>
+      <button onclick="location.reload()">Reload page</button>
+    </div>
+
+    <button class="back-btn" onclick="goBack()">← Change name</button>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+const RIDER_NAMES = ['Rahul Das','Bikash Saikia','Prasanta Borah','Dimple Sharma','Raju Kalita'];
+const COLORS = ['#3b82f6','#10b981','#f59e0b','#ec4899','#8b5cf6'];
+
+let currentRider = null;
+let tracking = false;
+let watchId = null;
+let updateCount = 0;
+let trackStart = null;
+let timerInterval = null;
+
+// ─── BUILD NAME LIST ──────────────────────────────────────────────────
+function buildNameList() {
+  const el = document.getElementById('name-list');
+  el.innerHTML = RIDER_NAMES.map((name, i) => {
+    const inits = name.split(' ').map(w=>w[0]).join('').slice(0,2);
+    return `<button class="name-btn" onclick="selectName('${name}', ${i})">
+      <div class="avatar" style="background:${COLORS[i]}">${inits}</div>
+      <span>${name}</span>
+    </button>`;
+  }).join('');
+}
+
+function selectName(name, idx) {
+  currentRider = { name, color: COLORS[idx], initials: name.split(' ').map(w=>w[0]).join('').slice(0,2) };
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('tracking-screen').style.display = 'block';
+  document.getElementById('big-avatar').textContent = currentRider.initials;
+  document.getElementById('big-avatar').style.background = currentRider.color;
+  document.getElementById('rider-name-display').textContent = name;
+  document.getElementById('rider-status-text').textContent = 'Ready — tap Start to go live';
+  // check if was previously tracking (page reload)
+  const saved = localStorage.getItem('meditrack_myname');
+  if (!saved) localStorage.setItem('meditrack_myname', name);
+}
+
+function goBack() {
+  stopTracking();
+  document.getElementById('setup-screen').style.display = 'block';
+  document.getElementById('tracking-screen').style.display = 'none';
+}
+
+// ─── TRACKING ─────────────────────────────────────────────────────────
+function toggleTracking() {
+  if (!tracking) startTracking();
+  else stopTracking();
+}
+
+function startTracking() {
+  if (!navigator.geolocation) {
+    showToast('Geolocation not supported on this device');
+    return;
+  }
+  tracking = true;
+  trackStart = Date.now();
+  updateCount = 0;
+
+  // UI
+  document.getElementById('toggle-btn').className = 'toggle-btn stop';
+  document.getElementById('toggle-btn').textContent = '⏹ Stop sharing location';
+  document.getElementById('status-indicator').className = 'status-indicator on';
+  document.getElementById('status-dot').className = 'status-dot on';
+  document.getElementById('status-text').textContent = 'Location sharing LIVE';
+  document.getElementById('status-card').className = 'status-card active';
+  document.getElementById('rider-status-text').textContent = 'Live — office can see you';
+  document.getElementById('info-visible').textContent = 'Yes ✓';
+
+  // Timer
+  timerInterval = setInterval(updateTimer, 1000);
+
+  // Geolocation
+  watchId = navigator.geolocation.watchPosition(
+    onLocation,
+    onLocationError,
+    { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+  );
+
+  showToast('Location sharing started!');
+  document.getElementById('perm-warning').style.display = 'none';
+}
+
+function stopTracking() {
+  tracking = false;
+  if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+
+  // UI
+  document.getElementById('toggle-btn').className = 'toggle-btn start';
+  document.getElementById('toggle-btn').textContent = '▶ Start sharing location';
+  document.getElementById('status-indicator').className = 'status-indicator off';
+  document.getElementById('status-dot').className = 'status-dot off';
+  document.getElementById('status-text').textContent = 'Location sharing OFF';
+  document.getElementById('status-card').className = 'status-card inactive';
+  document.getElementById('rider-status-text').textContent = 'Stopped';
+  document.getElementById('info-visible').textContent = 'No';
+  document.getElementById('met-speed').textContent = '0';
+
+  // Remove from shared locations
+  try {
+    const locs = JSON.parse(localStorage.getItem('meditrack_locations') || '{}');
+    delete locs[currentRider.name];
+    localStorage.setItem('meditrack_locations', JSON.stringify(locs));
+  } catch(e){}
+  showToast('Location sharing stopped');
+}
+
+function onLocation(pos) {
+  if (!tracking) return;
+  const { latitude: lat, longitude: lng, speed, accuracy } = pos.coords;
+  const speedKmh = speed ? Math.round(speed * 3.6) : 0;
+  updateCount++;
+  const timeStr = new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+
+  // Update metrics
+  document.getElementById('met-speed').textContent = speedKmh;
+  document.getElementById('met-acc').textContent = Math.round(accuracy);
+  document.getElementById('met-updates').textContent = updateCount;
+  document.getElementById('info-lat').textContent = lat.toFixed(5);
+  document.getElementById('info-lng').textContent = lng.toFixed(5);
+  document.getElementById('info-time').textContent = timeStr;
+
+  // Save to localStorage so master-dashboard.html (same origin) can read
+  try {
+    const locs = JSON.parse(localStorage.getItem('meditrack_locations') || '{}');
+    locs[currentRider.name] = { lat, lng, speed: speedKmh, accuracy: Math.round(accuracy), time: timeStr, online: true };
+    localStorage.setItem('meditrack_locations', JSON.stringify(locs));
+  } catch(e){}
+}
+
+function onLocationError(err) {
+  if (err.code === err.PERMISSION_DENIED) {
+    document.getElementById('perm-warning').style.display = 'block';
+    stopTracking();
+    showToast('Please allow location access');
+  } else if (err.code === err.TIMEOUT) {
+    showToast('Location timeout — retrying...');
+  }
+}
+
+function updateTimer() {
+  if (!trackStart) return;
+  const secs = Math.floor((Date.now() - trackStart) / 1000);
+  const h = Math.floor(secs/3600);
+  const m = Math.floor((secs%3600)/60);
+  const s = secs % 60;
+  document.getElementById('met-time').textContent = h > 0 ? `${h}h ${m}m` : m > 0 ? `${m}m ${s}s` : `${s}s`;
+}
+
+// ─── KEEP SCREEN AWAKE (best-effort) ──────────────────────────────────
+async function requestWakeLock() {
+  if ('wakeLock' in navigator) {
+    try { await navigator.wakeLock.request('screen'); } catch(e){}
+  }
+}
+
+// ─── TOAST ────────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2500);
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────
+buildNameList();
+requestWakeLock();
+
+// Auto-select if returning user
+const savedName = localStorage.getItem('meditrack_myname');
+if (savedName && RIDER_NAMES.includes(savedName)) {
+  const idx = RIDER_NAMES.indexOf(savedName);
+  selectName(savedName, idx);
+}
+</script>
+</body>
+</html>
