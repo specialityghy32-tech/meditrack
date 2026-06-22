@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MediTrack — Master Dashboard</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#0f1117;--surface:#1a1d26;--surface2:#22263a;--border:#2e3350;
+    --accent:#3b82f6;--accent2:#10b981;--warn:#f59e0b;--danger:#ef4444;
+    --text:#e2e8f0;--muted:#6b7280;--white:#fff;
+  }
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+  /* LOGIN */
+  #login-screen{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:1000}
+  .login-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:40px;width:360px;text-align:center}
+  .login-box .logo{font-size:28px;font-weight:700;color:var(--accent);margin-bottom:4px;letter-spacing:-0.5px}
+  .login-box .sub{color:var(--muted);font-size:13px;margin-bottom:28px}
+  .login-box input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:11px 14px;color:var(--text);font-size:14px;margin-bottom:12px;outline:none}
+  .login-box input:focus{border-color:var(--accent)}
+  .login-box button{width:100%;background:var(--accent);color:var(--white);border:none;border-radius:8px;padding:12px;font-size:14px;font-weight:600;cursor:pointer;margin-top:4px}
+  .login-box button:hover{background:#2563eb}
+  .err{color:var(--danger);font-size:12px;margin-top:8px}
+
+  /* LAYOUT */
+  #app{display:none;height:100vh;display:none;flex-direction:column}
+  .topbar{height:56px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:16px;flex-shrink:0}
+  .topbar .brand{font-size:18px;font-weight:700;color:var(--accent)}
+  .topbar .pill{background:var(--accent2);color:#fff;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px}
+  .topbar .spacer{flex:1}
+  .topbar .user{font-size:13px;color:var(--muted)}
+  .topbar .logout{background:transparent;border:1px solid var(--border);color:var(--muted);padding:5px 12px;border-radius:6px;cursor:pointer;font-size:12px}
+  .topbar .logout:hover{color:var(--text)}
+
+  .main{display:flex;flex:1;overflow:hidden}
+
+  /* SIDEBAR */
+  .sidebar{width:280px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0}
+  .sidebar-tabs{display:flex;border-bottom:1px solid var(--border)}
+  .sidebar-tabs button{flex:1;background:none;border:none;color:var(--muted);padding:12px 0;font-size:12px;font-weight:600;cursor:pointer;letter-spacing:.4px;text-transform:uppercase;border-bottom:2px solid transparent}
+  .sidebar-tabs button.active{color:var(--accent);border-bottom-color:var(--accent)}
+  .sidebar-content{flex:1;overflow-y:auto;padding:12px}
+
+  /* RIDER CARDS */
+  .rider-card{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer;transition:border-color .2s}
+  .rider-card:hover{border-color:var(--accent)}
+  .rider-card.active{border-color:var(--accent);background:#1e2d4a}
+  .rider-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .rider-avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff;flex-shrink:0}
+  .rider-name{font-size:14px;font-weight:600}
+  .rider-status{font-size:11px;display:flex;align-items:center;gap:4px;margin-top:2px}
+  .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+  .dot.online{background:var(--accent2);box-shadow:0 0 6px var(--accent2)}
+  .dot.offline{background:var(--muted)}
+  .dot.in-office{background:var(--warn)}
+  .rider-meta{font-size:11px;color:var(--muted);display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .rider-meta span{display:flex;align-items:center;gap:3px}
+
+  /* LOG SECTION */
+  .log-section h3{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px}
+  .select-rider{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:8px 10px;color:var(--text);font-size:13px;margin-bottom:10px;outline:none}
+  .log-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+  .log-btns button{padding:9px;border:none;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer}
+  .btn-in{background:#052e16;color:var(--accent2);border:1px solid var(--accent2)}
+  .btn-in:hover{background:#14532d}
+  .btn-out{background:#2d1515;color:var(--danger);border:1px solid var(--danger)}
+  .btn-out:hover{background:#450a0a}
+  .log-note{font-size:11px;color:var(--muted);text-align:center;margin-bottom:16px}
+
+  .log-list{max-height:300px;overflow-y:auto}
+  .log-entry{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px}
+  .log-entry:last-child{border-bottom:none}
+  .log-badge{padding:2px 7px;border-radius:99px;font-size:10px;font-weight:700;flex-shrink:0}
+  .log-badge.in{background:#052e16;color:var(--accent2)}
+  .log-badge.out{background:#2d1515;color:var(--danger)}
+  .log-info{flex:1}
+  .log-time{color:var(--muted);font-size:11px}
+
+  /* EXCEL DOWNLOAD */
+  .section-divider{border-top:1px solid var(--border);margin:16px 0}
+  .dl-section h3{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px}
+  .dl-section input[type=date]{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:7px 10px;color:var(--text);font-size:12px;margin-bottom:8px;outline:none}
+  .btn-dl{width:100%;background:var(--accent);color:#fff;border:none;border-radius:7px;padding:9px;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+  .btn-dl:hover{background:#2563eb}
+
+  /* MAP */
+  #map{flex:1;z-index:0}
+
+  /* STAT BAR */
+  .statbar{height:44px;background:var(--surface);border-top:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:24px;font-size:12px;flex-shrink:0}
+  .statbar span{color:var(--muted)}
+  .statbar strong{color:var(--text)}
+  .statbar .live-dot{width:8px;height:8px;border-radius:50%;background:var(--accent2);display:inline-block;margin-right:5px;animation:pulse 1.5s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+  /* RIDER POPUP ON MAP */
+  .popup-content{font-family:'Segoe UI',sans-serif;min-width:160px}
+  .popup-name{font-weight:700;font-size:14px;margin-bottom:4px}
+  .popup-info{font-size:12px;color:#555;line-height:1.6}
+
+  /* TOAST */
+  #toast{position:fixed;bottom:20px;right:20px;background:#1a1d26;border:1px solid var(--accent);color:var(--text);padding:10px 18px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9999}
+  #toast.show{opacity:1}
+
+  /* MODAL */
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:2000;opacity:0;pointer-events:none;transition:opacity .2s}
+  .modal-overlay.open{opacity:1;pointer-events:all}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:28px;width:420px;max-width:92vw}
+  .modal h2{font-size:16px;font-weight:700;margin-bottom:16px}
+  .modal p{font-size:13px;color:var(--muted);margin-bottom:20px;line-height:1.6}
+  .modal .link-box{background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:10px 12px;font-family:monospace;font-size:12px;word-break:break-all;color:var(--accent);margin-bottom:16px}
+  .modal .modal-btns{display:flex;gap:8px;justify-content:flex-end}
+  .modal .modal-btns button{padding:8px 16px;border-radius:7px;font-size:13px;cursor:pointer;font-weight:600}
+  .btn-copy{background:var(--accent);color:#fff;border:none}
+  .btn-close{background:transparent;border:1px solid var(--border);color:var(--muted)}
+
+  .scrollbar::-webkit-scrollbar{width:4px}
+  .scrollbar::-webkit-scrollbar-track{background:transparent}
+  .scrollbar::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="logo">🚑 MediTrack</div>
+    <div class="sub">Guwahati Medicine Delivery — Office Dashboard</div>
+    <input type="text" id="login-user" placeholder="Username" autocomplete="off"/>
+    <input type="password" id="login-pass" placeholder="Password"/>
+    <button onclick="doLogin()">Sign in</button>
+    <div class="err" id="login-err"></div>
+    <div style="margin-top:16px;font-size:11px;color:var(--muted)">Demo: admin / admin123 &nbsp;|&nbsp; staff / staff123</div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="topbar">
+    <span class="brand">🚑 MediTrack</span>
+    <span class="pill" id="online-pill">0 Online</span>
+    <span class="spacer"></span>
+    <span style="font-size:11px;color:var(--muted)" id="clock-display"></span>
+    <span class="user" id="user-display"></span>
+    <button class="logout" onclick="doLogout()">Sign out</button>
+  </div>
+
+  <div class="main">
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-tabs">
+        <button class="active" onclick="switchTab('riders',this)">Riders</button>
+        <button onclick="switchTab('log',this)">Log IN/OUT</button>
+        <button onclick="switchTab('export',this)">Export</button>
+      </div>
+
+      <!-- RIDERS TAB -->
+      <div class="sidebar-content scrollbar" id="tab-riders">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Live location updates every 5s</div>
+        <div id="rider-list"></div>
+        <div style="margin-top:12px">
+          <button onclick="showShareModal()" style="width:100%;background:var(--surface2);border:1px dashed var(--border);color:var(--accent);padding:9px;border-radius:8px;font-size:12px;cursor:pointer;font-weight:600">
+            + Share tracker link to rider
+          </button>
+        </div>
+      </div>
+
+      <!-- LOG TAB -->
+      <div class="sidebar-content scrollbar" id="tab-log" style="display:none">
+        <div class="log-section">
+          <h3>Record Office Visit</h3>
+          <select class="select-rider" id="log-select">
+            <option value="">— Select delivery person —</option>
+          </select>
+          <div class="log-btns">
+            <button class="btn-in" onclick="logEntry('IN')">✓ Mark IN</button>
+            <button class="btn-out" onclick="logEntry('OUT')">✗ Mark OUT</button>
+          </div>
+          <div class="log-note" id="log-note">Select a person and mark when they arrive or leave the office.</div>
+        </div>
+        <div class="section-divider"></div>
+        <div class="log-section">
+          <h3>Today's Log</h3>
+          <div class="log-list" id="log-list"></div>
+        </div>
+      </div>
+
+      <!-- EXPORT TAB -->
+      <div class="sidebar-content scrollbar" id="tab-export" style="display:none">
+        <div class="dl-section">
+          <h3>Download Excel Report</h3>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6">
+            Select date range. File includes: Date, Name, In Time, Out Time, Total Time, Trips.
+          </div>
+          <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:3px">From date</label>
+          <input type="date" id="dl-from"/>
+          <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:3px">To date</label>
+          <input type="date" id="dl-to"/>
+          <button class="btn-dl" onclick="downloadExcel()">
+            ⬇ Download Excel (.xlsx)
+          </button>
+          <div style="font-size:11px;color:var(--muted);margin-top:10px;text-align:center">
+            All data is saved locally in this browser.
+          </div>
+        </div>
+        <div class="section-divider"></div>
+        <div class="dl-section">
+          <h3>Clear old data</h3>
+          <button onclick="clearOldData()" style="width:100%;background:#2d1515;color:var(--danger);border:1px solid var(--danger);border-radius:7px;padding:8px;font-size:12px;cursor:pointer;font-weight:600">
+            Clear data older than 30 days
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAP -->
+    <div id="map"></div>
+  </div>
+
+  <div class="statbar">
+    <span><span class="live-dot"></span><strong id="stat-online">0</strong> riders online</span>
+    <span>In office now: <strong id="stat-inoffice">0</strong></span>
+    <span>Today's trips: <strong id="stat-trips">0</strong></span>
+    <span>Today's logs: <strong id="stat-logs">0</strong></span>
+  </div>
+</div>
+
+<!-- SHARE MODAL -->
+<div class="modal-overlay" id="share-modal">
+  <div class="modal">
+    <h2>Share tracker link</h2>
+    <p>Send this link to your delivery person. They open it in Chrome, allow location access, and enter their name. Their location will appear on the map.</p>
+    <div class="link-box" id="share-link-box">Loading...</div>
+    <div class="modal-btns">
+      <button class="btn-close" onclick="closeModal('share-modal')">Close</button>
+      <button class="btn-copy" onclick="copyLink()">Copy link</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─── CONFIG ───────────────────────────────────────────────────────────
+const USERS = { admin: 'admin123', staff: 'staff123', manager: 'manager123' };
+const GUWAHATI = [26.1445, 91.7362];
+
+const RIDER_NAMES = ['Rahul Das','Bikash Saikia','Prasanta Borah','Dimple Sharma','Raju Kalita'];
+const COLORS = ['#3b82f6','#10b981','#f59e0b','#ec4899','#8b5cf6'];
+
+// ─── STATE ───────────────────────────────────────────────────────────
+let currentUser = null;
+let map, markers = {}, circles = {};
+let riders = {};
+let logEntries = [];
+let selectedRider = null;
+
+// ─── INIT RIDERS ─────────────────────────────────────────────────────
+function initRiders() {
+  RIDER_NAMES.forEach((name, i) => {
+    riders[name] = {
+      name, color: COLORS[i],
+      lat: GUWAHATI[0] + (Math.random()-.5)*.05,
+      lng: GUWAHATI[1] + (Math.random()-.5)*.05,
+      online: false,
+      inOffice: false,
+      lastSeen: null,
+      speed: 0,
+      trips: 0
+    };
+  });
+  // Load from localStorage
+  const saved = localStorage.getItem('meditrack_riders');
+  if (saved) {
+    const parsed = JSON.parse(saved);
+    Object.keys(parsed).forEach(k => {
+      if (riders[k]) Object.assign(riders[k], parsed[k]);
+    });
+  }
+  const savedLog = localStorage.getItem('meditrack_log');
+  if (savedLog) logEntries = JSON.parse(savedLog);
+}
+
+// ─── LOGIN ────────────────────────────────────────────────────────────
+function doLogin() {
+  const u = document.getElementById('login-user').value.trim();
+  const p = document.getElementById('login-pass').value;
+  if (USERS[u] && USERS[u] === p) {
+    currentUser = u;
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'flex';
+    document.getElementById('user-display').textContent = u;
+    initApp();
+  } else {
+    document.getElementById('login-err').textContent = 'Invalid username or password.';
+  }
+}
+document.getElementById('login-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+
+function doLogout() {
+  location.reload();
+}
+
+// ─── MAP INIT ─────────────────────────────────────────────────────────
+function initMap() {
+  map = L.map('map').setView(GUWAHATI, 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors',
+    maxZoom: 19
+  }).addTo(map);
+
+  // Office marker
+  L.marker(GUWAHATI, {
+    icon: L.divIcon({
+      html: `<div style="background:#1a1d26;border:2px solid #3b82f6;border-radius:8px;padding:4px 8px;font-size:11px;color:#3b82f6;font-weight:700;white-space:nowrap">🏥 Office</div>`,
+      className: '', iconAnchor: [30, 12]
+    })
+  }).addTo(map);
+}
+
+function makeRiderIcon(rider) {
+  const initials = rider.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  const bg = rider.online ? rider.color : '#374151';
+  return L.divIcon({
+    html: `<div style="width:38px;height:38px;border-radius:50%;background:${bg};border:3px solid ${rider.inOffice?'#f59e0b':'#fff'};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4);">${initials}</div>`,
+    className: '', iconAnchor: [19, 19]
+  });
+}
+
+function updateMapMarkers() {
+  Object.values(riders).forEach(rider => {
+    if (!rider.online) {
+      if (markers[rider.name]) { map.removeLayer(markers[rider.name]); delete markers[rider.name]; }
+      return;
+    }
+    const popup = `<div class="popup-content"><div class="popup-name">${rider.name}</div><div class="popup-info">Speed: ${Math.round(rider.speed)} km/h<br>Last seen: ${rider.lastSeen || 'Just now'}<br>${rider.inOffice ? '🏥 In office' : '🛵 On route'}</div></div>`;
+    if (markers[rider.name]) {
+      markers[rider.name].setLatLng([rider.lat, rider.lng]);
+      markers[rider.name].setIcon(makeRiderIcon(rider));
+      markers[rider.name].getPopup().setContent(popup);
+    } else {
+      markers[rider.name] = L.marker([rider.lat, rider.lng], { icon: makeRiderIcon(rider) })
+        .addTo(map).bindPopup(popup);
+    }
+  });
+}
+
+// ─── RIDER LIST ───────────────────────────────────────────────────────
+function renderRiderList() {
+  const el = document.getElementById('rider-list');
+  let online = 0;
+  el.innerHTML = Object.values(riders).map(r => {
+    const inits = r.name.split(' ').map(w=>w[0]).join('').slice(0,2);
+    const statusLabel = r.online ? (r.inOffice ? 'In office' : 'On route') : 'Offline';
+    const dotClass = r.online ? (r.inOffice ? 'in-office' : 'online') : 'offline';
+    if (r.online) online++;
+    const lastEntry = logEntries.filter(e=>e.name===r.name).slice(-1)[0];
+    const tripCount = logEntries.filter(e=>e.name===r.name && e.type==='IN' && e.date===today()).length;
+    return `<div class="rider-card ${selectedRider===r.name?'active':''}" onclick="selectRider('${r.name}')">
+      <div class="rider-top">
+        <div class="rider-avatar" style="background:${r.color}">${inits}</div>
+        <div>
+          <div class="rider-name">${r.name}</div>
+          <div class="rider-status"><span class="dot ${dotClass}"></span>${statusLabel}</div>
+        </div>
+      </div>
+      <div class="rider-meta">
+        <span>🛵 ${tripCount} trips today</span>
+        <span>⚡ ${Math.round(r.speed)} km/h</span>
+        ${r.lastSeen?`<span style="grid-column:1/-1;color:var(--muted)">Last: ${r.lastSeen}</span>`:''}
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('online-pill').textContent = `${online} Online`;
+  document.getElementById('stat-online').textContent = online;
+  const inOffice = Object.values(riders).filter(r=>r.inOffice).length;
+  document.getElementById('stat-inoffice').textContent = inOffice;
+  const trips = logEntries.filter(e=>e.type==='IN'&&e.date===today()).length;
+  document.getElementById('stat-trips').textContent = trips;
+  document.getElementById('stat-logs').textContent = logEntries.filter(e=>e.date===today()).length;
+  // update log select
+  const sel = document.getElementById('log-select');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">— Select delivery person —</option>' + RIDER_NAMES.map(n=>`<option value="${n}">${n}</option>`).join('');
+  sel.value = cur;
+}
+
+function selectRider(name) {
+  selectedRider = name;
+  if (markers[name]) {
+    map.setView([riders[name].lat, riders[name].lng], 15);
+    markers[name].openPopup();
+  }
+  renderRiderList();
+}
+
+// ─── LOG IN/OUT ───────────────────────────────────────────────────────
+function today() {
+  return new Date().toISOString().slice(0,10);
+}
+function timeNow() {
+  return new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+}
+function logEntry(type) {
+  const name = document.getElementById('log-select').value;
+  if (!name) { showToast('Please select a delivery person first'); return; }
+  const entry = { id: Date.now(), name, type, date: today(), time: timeNow(), by: currentUser };
+  logEntries.push(entry);
+  // update rider state
+  if (type === 'IN') riders[name].inOffice = true;
+  if (type === 'OUT') riders[name].inOffice = false;
+  // calc total time for last trip
+  if (type === 'OUT') {
+    const lastIn = [...logEntries].reverse().find(e=>e.name===name&&e.type==='IN'&&e.date===today()&&e.id!==entry.id);
+    if (lastIn) {
+      const diff = timeDiff(lastIn.time, entry.time);
+      entry.duration = diff;
+    }
+  }
+  localStorage.setItem('meditrack_log', JSON.stringify(logEntries));
+  renderLogList();
+  renderRiderList();
+  updateMapMarkers();
+  const note = document.getElementById('log-note');
+  note.textContent = `✓ ${name} marked ${type} at ${entry.time} by ${currentUser}`;
+  note.style.color = type==='IN' ? '#10b981' : '#ef4444';
+  showToast(`${name} marked ${type} at ${entry.time}`);
+}
+
+function timeDiff(t1, t2) {
+  const [h1,m1] = t1.split(':').map(Number);
+  const [h2,m2] = t2.split(':').map(Number);
+  const mins = (h2*60+m2) - (h1*60+m1);
+  if (mins < 0) return '-';
+  return `${Math.floor(mins/60)}h ${mins%60}m`;
+}
+
+function renderLogList() {
+  const el = document.getElementById('log-list');
+  const todayLogs = logEntries.filter(e=>e.date===today()).reverse().slice(0,30);
+  if (!todayLogs.length) { el.innerHTML = '<div style="font-size:12px;color:var(--muted);text-align:center;padding:16px">No entries today yet.</div>'; return; }
+  el.innerHTML = todayLogs.map(e=>`
+    <div class="log-entry">
+      <span class="log-badge ${e.type.toLowerCase()}">${e.type}</span>
+      <div class="log-info">
+        <div style="font-weight:600">${e.name}</div>
+        ${e.duration?`<div style="color:var(--muted);font-size:10px">Trip: ${e.duration}</div>`:''}
+      </div>
+      <div class="log-time">${e.time}</div>
+    </div>`).join('');
+}
+
+// ─── EXCEL EXPORT ─────────────────────────────────────────────────────
+function downloadExcel() {
+  const from = document.getElementById('dl-from').value;
+  const to = document.getElementById('dl-to').value;
+  let data = logEntries;
+  if (from) data = data.filter(e=>e.date>=from);
+  if (to) data = data.filter(e=>e.date<=to);
+
+  // Build rows: group IN/OUT pairs
+  const rows = [];
+  const byDay = {};
+  data.forEach(e=>{
+    const key = `${e.date}_${e.name}`;
+    if (!byDay[key]) byDay[key] = [];
+    byDay[key].push(e);
+  });
+
+  Object.keys(byDay).sort().forEach(key=>{
+    const entries = byDay[key];
+    const [date, ...nameParts] = key.split('_');
+    const name = nameParts.join('_');
+    let tripNum = 0;
+    for (let i=0; i<entries.length; i++) {
+      const e = entries[i];
+      if (e.type==='IN') {
+        tripNum++;
+        const outEntry = entries.slice(i+1).find(x=>x.type==='OUT');
+        rows.push({
+          'Date': date,
+          'Delivery Person': name,
+          'In Time': e.time,
+          'Out Time': outEntry ? outEntry.time : '—',
+          'Total Time': outEntry ? timeDiff(e.time, outEntry.time) : '—',
+          'Trip #': tripNum,
+          'Logged By': e.by
+        });
+      }
+    }
+  });
+
+  if (!rows.length) { showToast('No data found for selected range'); return; }
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = [{wch:12},{wch:20},{wch:10},{wch:10},{wch:12},{wch:8},{wch:14}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Attendance');
+  const fname = `MediTrack_${from||'all'}_to_${to||'all'}.xlsx`;
+  XLSX.writeFile(wb, fname);
+  showToast('Excel file downloaded!');
+}
+
+function clearOldData() {
+  const cutoff = new Date(); cutoff.setDate(cutoff.getDate()-30);
+  const cutStr = cutoff.toISOString().slice(0,10);
+  const before = logEntries.length;
+  logEntries = logEntries.filter(e=>e.date>=cutStr);
+  localStorage.setItem('meditrack_log', JSON.stringify(logEntries));
+  showToast(`Removed ${before-logEntries.length} old entries`);
+  renderLogList();
+}
+
+// ─── SHARE MODAL ──────────────────────────────────────────────────────
+function showShareModal() {
+  const base = window.location.href.replace('master-dashboard.html','').replace(/\/[^/]*$/, '');
+  const url = `${base}/tracker.html`;
+  document.getElementById('share-link-box').textContent = url;
+  document.getElementById('share-modal').classList.add('open');
+}
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function copyLink() {
+  const txt = document.getElementById('share-link-box').textContent;
+  navigator.clipboard.writeText(txt).then(()=>showToast('Link copied!')).catch(()=>{
+    const ta = document.createElement('textarea');
+    ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+    showToast('Link copied!');
+  });
+}
+
+// ─── TABS ─────────────────────────────────────────────────────────────
+function switchTab(tab, btn) {
+  ['riders','log','export'].forEach(t=>{
+    document.getElementById(`tab-${t}`).style.display = t===tab?'block':'none';
+  });
+  document.querySelectorAll('.sidebar-tabs button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if (tab==='log') renderLogList();
+}
+
+// ─── TOAST ────────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2800);
+}
+
+// ─── CLOCK ────────────────────────────────────────────────────────────
+function updateClock() {
+  document.getElementById('clock-display').textContent = new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'}) + ' IST';
+}
+
+// ─── SIMULATE LOCATION (for demo — real app uses Firebase) ─────────────
+function simulateRiderMovement() {
+  // Simulate riders going online/offline and moving
+  RIDER_NAMES.forEach((name, i) => {
+    const r = riders[name];
+    // Randomly go online (for demo)
+    if (!r.online && Math.random() < 0.15) {
+      r.online = true;
+      r.lastSeen = timeNow();
+      r.lat = GUWAHATI[0] + (Math.random()-.5)*.04;
+      r.lng = GUWAHATI[1] + (Math.random()-.5)*.04;
+    }
+    if (r.online) {
+      r.lat += (Math.random()-.5)*0.002;
+      r.lng += (Math.random()-.5)*0.002;
+      r.speed = Math.random() * 40;
+      r.lastSeen = timeNow();
+      if (Math.random() < 0.02) { r.online = false; r.speed = 0; }
+    }
+  });
+  // Listen for real location updates from localStorage (set by tracker.html)
+  const realLocs = localStorage.getItem('meditrack_locations');
+  if (realLocs) {
+    const locs = JSON.parse(realLocs);
+    Object.keys(locs).forEach(name => {
+      if (riders[name]) {
+        riders[name].lat = locs[name].lat;
+        riders[name].lng = locs[name].lng;
+        riders[name].speed = locs[name].speed || 0;
+        riders[name].online = true;
+        riders[name].lastSeen = locs[name].time;
+      }
+    });
+  }
+  updateMapMarkers();
+  renderRiderList();
+}
+
+// ─── MAIN INIT ────────────────────────────────────────────────────────
+function initApp() {
+  initRiders();
+  initMap();
+  renderRiderList();
+  renderLogList();
+
+  // Set default dates
+  const d = today();
+  document.getElementById('dl-from').value = d;
+  document.getElementById('dl-to').value = d;
+
+  setInterval(simulateRiderMovement, 4000);
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // Make first rider online for demo
+  riders[RIDER_NAMES[0]].online = true;
+  riders[RIDER_NAMES[1]].online = true;
+  riders[RIDER_NAMES[0]].lastSeen = timeNow();
+  riders[RIDER_NAMES[1]].lastSeen = timeNow();
+  updateMapMarkers();
+  renderRiderList();
+}
+</script>
+</body>
+</html>
